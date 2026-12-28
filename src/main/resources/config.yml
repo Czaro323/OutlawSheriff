@@ -1,0 +1,72 @@
+storage: sqlite            # sqlite albo yaml
+sheriff:
+  require-badge: false     # szeryf/deputy musi mieć odznakę przy sobie
+  badge-range: 5
+cities:
+  saint_denver: { name: "Saint Denver" }   # najwyższa ranga: władza w każdym mieście
+  gold_valley:  { name: "Gold Valley" }
+  silver_creek: { name: "Silver Creek" }
+hat:
+  block-drop: true
+  keep-on-death: true
+items:
+  badge:   { material: PAPER, name: "&6Odznaka", lore: ["&7PPM: pokaż, kto tu jest szeryfem"], model: "outlaw:odznaka" }
+  hat:     { material: PAPER, name: "&6Kapelusz Szeryfa", lore: ["&7Część munduru"], model: "outlaw:kapelusz" }
+  cuffs:   { material: PAPER, name: "&7Kajdanki", lore: ["&7PPM: zakuj / prowadź", "&7Shift+PPM: rozkuj"], model: "outlaw:kajdanki" }
+  lockpick: { material: PAPER, name: "&8Wytrych", lore: ["&7PPM na zakutym lub w powietrze"], model: "outlaw:wytrych" }
+  lasso:   { material: PAPER, name: "&6Lasso", lore: ["&7PPM, aby rzucić"], model: "outlaw:lasso" }
+  lasso_loop: { material: PAPER, name: "&6Pętla", model: "outlaw:lasso_petla" }
+  poster:  { material: PAPER, name: "&6Plakat", model: "outlaw:plakat" }
+cuffs:
+  slowness-level: 2
+  range: 3.0
+  escort-distance: 2.0
+  action-ticks: 40         # czas zakuwania i rozkuwania (20 = 1 s)
+lasso:
+  range: 14.0
+  speed: 1.1
+  duration-seconds: 15
+  cooldown-seconds: 12
+  escape-sneaks: 8
+  pull-strength: 0.3
+lockpick:
+  successes-needed: 3
+  cursor-ticks: 6
+  break-chance: 0.5
+wanted:
+  display: bossbar         # bossbar, actionbar albo none
+  max-stars: 5
+  decay-minutes: 30        # co tyle minut bez przestępstwa znika gwiazdka (0 = nigdy)
+  track-seconds: 300
+crimes:
+  napad:     { name: "Napad na bank", description: "Udział w napadzie", stars: 3, jail-seconds: 600, fine: 250, bail: 800 }
+  morderstwo: { name: "Morderstwo", description: "Zabójstwo obywatela", stars: 4, jail-seconds: 900, fine: 500, bail: 1500 }
+  kradziez:  { name: "Kradzież", description: "Kradzież mienia", stars: 1, jail-seconds: 180, fine: 50, bail: 150 }
+  ucieczka:  { name: "Ucieczka", description: "Ucieczka przed prawem", stars: 2, jail-seconds: 300, fine: 100, bail: 300 }
+arrest:
+  zone-radius: 1.5
+  show-distance: 15
+jail:
+  cell-radius: 2.5
+  count-offline: false     # czy czas leci, gdy gracz jest offline
+  max-seconds: 3600
+  allowed-commands: [msg, r, helpop, kartoteka]
+logout:
+  jail-if-cuffed: true     # wyjście w kajdankach = więzienie
+  require-crimes: true     # tylko jeśli ma nieodsiedziane przestępstwa
+  penalty-seconds: 600
+  penalty-jailed-seconds: 0  # doliczane za wyjście w trakcie odsiadki
+  punish-after-server-crash: false
+voicechat:
+  jail-distance: 2.0
+bounty:
+  expire-hours: 72
+  min-amount: 50
+  max-amount: 10000
+  paid-by-issuer: true     # kwota pobierana z konta wystawiającego (Vault)
+  players-can-issue: false
+koyarobbery:
+  crime: napad
+  # Pełne nazwy klas eventów KoyaRobbery (z jar-a lub od autora). Puste = wyłączone.
+  # Alternatywa bez eventów: w nagrodach/komendach napadu wywołaj: szeryf saint_denver crime <nick> napad
+  events: []

@@ -1,0 +1,12 @@
+name: OutlawSheriff
+version: '${version}'
+main: pl.outlawrp.sheriff.OutlawSheriff
+api-version: '1.21'
+softdepend: [KoyaRobbery, voicechat, PlaceholderAPI, Essentials, Vault]
+commands:
+  szeryf: { description: System szeryfa }
+  wanted: { description: Listy goncze }
+  kartoteka: { description: Rejestr karny }
+  kaucja: { description: Wplata kaucji }
+permissions:
+  outlaw.admin: { default: op }
