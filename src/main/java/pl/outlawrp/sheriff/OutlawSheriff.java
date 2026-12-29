@@ -26,6 +26,7 @@ public final class OutlawSheriff extends JavaPlugin {
     private LassoManager lasso;
     private JailManager jail;
     private PosterManager posters;
+    private pl.outlawrp.sheriff.managers.ShopManager shops;
 
     @Override
     public void onEnable() {
@@ -39,6 +40,7 @@ public final class OutlawSheriff extends JavaPlugin {
         cuffs = new CuffManager(this);
         lasso = new LassoManager(this);
         posters = new PosterManager(this);
+        shops = new pl.outlawrp.sheriff.managers.ShopManager(this);
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(new ActionListener(this), this);
@@ -47,6 +49,8 @@ public final class OutlawSheriff extends JavaPlugin {
         getCommand("wanted").setExecutor(new WantedCommand(this));
         getCommand("kartoteka").setExecutor(new RecordCommand(this));
         getCommand("kaucja").setExecutor(new BailCommand(this));
+        var menus = new pl.outlawrp.sheriff.commands.MenuCommand(this);
+        for (String name : new String[]{"policja", "paser", "sklep"}) getCommand(name).setExecutor(menus);
         Hooks.register(this);
 
         getServer().getScheduler().runTaskTimer(this, () -> { cuffs.tick(); lasso.tick(); }, 1L, 1L);
@@ -73,10 +77,16 @@ public final class OutlawSheriff extends JavaPlugin {
 
     private void loadMessages() {
         messages = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "messages.yml"));
+        var bundled = getResource("messages.yml");
+        if (bundled != null) {
+            messages.setDefaults(YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(bundled, java.nio.charset.StandardCharsets.UTF_8)));
+        }
     }
 
     public String raw(String key, String... pairs) {
-        String s = messages.getString(key, key);
+        String s = messages.getString(key);
+        if (s == null) s = key;
         for (int i = 0; i + 1 < pairs.length; i += 2) s = s.replace("%" + pairs[i] + "%", pairs[i + 1]);
         return s;
     }
@@ -92,4 +102,5 @@ public final class OutlawSheriff extends JavaPlugin {
     public LassoManager lasso() { return lasso; }
     public JailManager jail() { return jail; }
     public PosterManager posters() { return posters; }
+    public pl.outlawrp.sheriff.managers.ShopManager shops() { return shops; }
 }

@@ -52,7 +52,7 @@ public final class LockpickGui extends Gui {
     @Override
     public void click(Player p, int slot) {
         Player t = Bukkit.getPlayer(target);
-        ItemStack pick = p.getInventory().getItemInMainHand();
+        ItemStack pick = plugin.items().first(p, "lockpick");
         if (t == null || !plugin.cuffs().isCuffed(t) || !plugin.items().is(pick, "lockpick")
                 || !t.getWorld().equals(p.getWorld()) || t.getLocation().distance(p.getLocation()) > 4) {
             p.closeInventory();

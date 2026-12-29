@@ -7,7 +7,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 import pl.outlawrp.sheriff.OutlawSheriff;
 import pl.outlawrp.sheriff.storage.PlayerData;
-import pl.outlawrp.sheriff.util.Cities;
 import pl.outlawrp.sheriff.util.Text;
 
 import java.util.Comparator;
@@ -41,7 +40,6 @@ public final class WantedGui extends Gui {
             meta.lore(List.of(
                     Text.of("&7Gwiazdki: &6" + "★".repeat(d.stars)),
                     Text.of("&7Nagroda: &e" + d.bounty + "$"),
-                    Text.of("&7Miasto: &f" + Cities.name(plugin, d.bountyCity)),
                     Text.of("&7Warunek: &f" + (d.bountyDead ? "żywy lub martwy" : "tylko żywy")),
                     Text.of("&7Powód: &f" + d.bountyReason),
                     Text.of(Bukkit.getPlayer(d.id) != null ? "&aW mieście" : "&8Poza miastem")));

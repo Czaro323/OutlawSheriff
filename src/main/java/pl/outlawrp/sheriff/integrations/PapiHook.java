@@ -22,6 +22,12 @@ public final class PapiHook extends PlaceholderExpansion {
         PlayerData d = plugin.data().all().stream().filter(x -> x.id.equals(p.getUniqueId())).findFirst().orElse(null);
         return switch (params) {
             case "stars" -> String.valueOf(d == null ? 0 : d.stars);
+            case "rank" -> {
+                var online = p.getPlayer();
+                var officer = online == null ? null : plugin.items().officer(online);
+                yield officer == null ? "" : ("deputy".equals(officer.rank) ? "Deputy Sheriff" : "Sheriff")
+                        + " " + pl.outlawrp.sheriff.util.Cities.name(plugin, officer.officeCity);
+            }
             case "bounty" -> String.valueOf(d == null ? 0 : d.bounty);
             case "jailtime" -> Text.time(d == null ? 0 : d.jailLeft);
             default -> null;

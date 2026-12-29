@@ -10,6 +10,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -19,6 +20,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import pl.outlawrp.sheriff.OutlawSheriff;
 import pl.outlawrp.sheriff.gui.Gui;
+import pl.outlawrp.sheriff.gui.CuffGui;
 import pl.outlawrp.sheriff.gui.LockpickGui;
 import pl.outlawrp.sheriff.storage.CrimeRecord;
 import pl.outlawrp.sheriff.storage.PlayerData;
@@ -49,6 +51,14 @@ public final class ActionListener implements Listener {
             return;
         }
         String type = plugin.items().type(hand);
+        // menu zakutego: kajdankami albo pustą ręką
+        if (plugin.cuffs().isCuffed(target) && !plugin.cuffs().isCuffed(p) && !plugin.jail().isJailed(p)
+                && ("cuffs".equals(type) || hand.getType().isAir()) && plugin.cuffs().mayUncuff(p, target)
+                && p.getLocation().distance(target.getLocation()) <= plugin.getConfig().getDouble("cuffs.range", 3)) {
+            e.setCancelled(true);
+            new CuffGui(plugin, target).open(p);
+            return;
+        }
         if (type == null) return;
         e.setCancelled(true);
         if (plugin.jail().isJailed(p)) return;
@@ -70,13 +80,10 @@ public final class ActionListener implements Listener {
         }
     }
 
-    /** Zakuty: PPM prowadzi/puszcza, Shift+PPM rozkuwa. Wolny: PPM zakuwa. */
     private void useCuffs(Player p, Player target) {
         if (plugin.cuffs().isCuffed(target)) {
-            if (!plugin.cuffs().mayUncuff(p, target)) plugin.msg(p, "no-permission");
-            else if (p.isSneaking()) plugin.cuffs().startAction(p, target, false);
-            else plugin.cuffs().toggleEscort(p, target);
-        } else if (!plugin.items().isSheriff(p)) {
+            plugin.msg(p, "no-permission");
+        } else if (!plugin.items().isSheriff(p) && !plugin.cuffs().huntable(target)) {
             plugin.msg(p, "no-permission");
         } else if (!plugin.jail().isJailed(target)) {
             plugin.cuffs().startAction(p, target, true);
@@ -88,20 +95,21 @@ public final class ActionListener implements Listener {
         if (badgeCooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
         badgeCooldown.put(p.getUniqueId(), now + 3000);
         double range = plugin.getConfig().getDouble("sheriff.badge-range", 5);
-        var own = plugin.data().get(p);
+        PlayerData own = plugin.items().officer(p);
         p.swingMainHand();
         plugin.msg(p, "badge-header");
         int found = 0;
         for (Player other : p.getWorld().getPlayers()) {
             if (other.getLocation().distance(p.getLocation()) > range) continue;
-            if (!other.equals(p) && own.rank != null) {
-                plugin.msg(other, "badge-shown", "player", p.getName(), "rank", rank(own), "city",
+            if (!other.equals(p) && own != null) {
+                // przebieraniec przedstawia się nazwiskiem z munduru
+                plugin.msg(other, "badge-shown", "player", own.name, "rank", rank(own), "city",
                         Cities.name(plugin, own.officeCity));
             }
-            var d = plugin.data().get(other);
-            if (d.rank == null) continue;
+            PlayerData d = plugin.items().officer(other);
+            if (d == null) continue;
             found++;
-            plugin.msg(p, "badge-line", "player", other.getName(), "rank", rank(d), "city",
+            plugin.msg(p, "badge-line", "player", d.name, "rank", rank(d), "city",
                     Cities.name(plugin, d.officeCity));
         }
         if (found == 0) plugin.msg(p, "badge-none");
@@ -125,9 +133,11 @@ public final class ActionListener implements Listener {
         if (type == null || type.equals("hat")) return;
         e.setCancelled(true);
         if (plugin.jail().isJailed(p)) return;
-        if (type.equals("lockpick") && plugin.cuffs().isCuffed(p)) new LockpickGui(plugin, p).open(p);
-        else if (plugin.cuffs().isCuffed(p)) return;
-        else if (type.equals("lasso")) plugin.lasso().throwAt(p);
+        if (plugin.cuffs().isCuffed(p)) {
+            if ((type.equals("shackle") || type.equals("lockpick")) && plugin.items().first(p, "lockpick") != null) {
+                new LockpickGui(plugin, p).open(p);
+            }
+        } else if (type.equals("lasso")) plugin.lasso().throwAt(p);
         else if (type.equals("badge")) showBadges(p);
     }
 
@@ -184,9 +194,12 @@ public final class ActionListener implements Listener {
         if (e.getClickedInventory() == e.getInventory() && e.getWhoClicked() instanceof Player p) {
             // akcja w następnym ticku - bezpieczne zamykanie GUI
             int slot = e.getRawSlot();
+            var click = e.getClick();
             plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (p.getOpenInventory().getTopInventory().getHolder() == gui) gui.click(p, slot);
+                if (p.getOpenInventory().getTopInventory().getHolder() == gui) gui.click(p, slot, click);
             });
+        } else if (e.getClickedInventory() != null && e.getWhoClicked() instanceof Player p && e.getCurrentItem() != null) {
+            gui.clickOwn(p, e.getCurrentItem().clone());
         }
     }
 
@@ -202,7 +215,7 @@ public final class ActionListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent e) {
-        if (plugin.getConfig().getBoolean("hat.block-drop") && plugin.items().is(e.getItemDrop().getItemStack(), "hat")) {
+        if (plugin.getConfig().getBoolean("hat.prevent-drop") && plugin.items().is(e.getItemDrop().getItemStack(), "hat")) {
             e.setCancelled(true);
         }
     }
@@ -213,15 +226,25 @@ public final class ActionListener implements Listener {
         plugin.lasso().free(p);
         payKillBounty(p);
         plugin.cuffs().stopEscort(p);
-        if (plugin.cuffs().isCuffed(p)) plugin.cuffs().uncuff(p, null);
-        if (plugin.getConfig().getBoolean("hat.keep-on-death") && !e.getKeepInventory()) {
-            for (ItemStack i : p.getInventory().getContents()) {
-                if (plugin.items().is(i, "hat")) {
-                    e.getItemsToKeep().add(i);
-                    e.getDrops().remove(i);
-                }
+        PlayerData d = plugin.data().get(p);
+        if (!e.getKeepInventory() && plugin.items().first(p, "shackle") != null) {
+            e.getDrops().removeIf(i -> plugin.items().is(i, "shackle"));
+            if (d.held != null) {
+                e.getDrops().add(ItemStack.deserializeBytes(java.util.Base64.getDecoder().decode(d.held)));
+                d.held = null;
             }
         }
+        if (plugin.cuffs().isCuffed(p)) plugin.cuffs().uncuff(p, null);
+    }
+
+    @EventHandler
+    public void onHeld(PlayerItemHeldEvent e) {
+        if (plugin.cuffs().isCuffed(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onItemSpawn(ItemSpawnEvent e) {
+        if (plugin.items().is(e.getEntity().getItemStack(), "shackle")) e.setCancelled(true);
     }
 
     @EventHandler
@@ -241,6 +264,8 @@ public final class ActionListener implements Listener {
             if (!p.isOnline()) return;
             if (plugin.cuffs().consumeCrashPenalty(p)) punish(p);
             else plugin.jail().onJoin(p);
+            if (plugin.cuffs().isCuffed(p)) plugin.cuffs().shackle(p);
+            else plugin.cuffs().restore(p);
         }, 20L);
     }
 
@@ -262,7 +287,7 @@ public final class ActionListener implements Listener {
     private void punish(Player p) {
         var c = plugin.getConfig();
         PlayerData d = plugin.data().get(p);
-        if (!c.getBoolean("logout.jail-if-cuffed") || (c.getBoolean("logout.require-crimes") && d.crimes.isEmpty())) return;
+        if (!c.getBoolean("logout.enabled", false) || (c.getBoolean("logout.require-crimes") && d.crimes.isEmpty())) return;
         int time = c.getInt("logout.penalty-seconds", 600);
         if (!plugin.jail().jail(d, time, Cities.nearest(plugin, p.getLocation()))) return;
         d.records.add(new CrimeRecord(System.currentTimeMillis(), "Ucieczka (wyjście w kajdankach)",

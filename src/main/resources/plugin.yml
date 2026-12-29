@@ -8,5 +8,8 @@ commands:
   wanted: { description: Listy goncze }
   kartoteka: { description: Rejestr karny }
   kaucja: { description: Wplata kaucji }
+  policja: { description: Menu biura szeryfa (NPC) }
+  paser: { description: Nielegalny sklep (NPC) }
+  sklep: { description: Edycja sklepow }
 permissions:
   outlaw.admin: { default: op }

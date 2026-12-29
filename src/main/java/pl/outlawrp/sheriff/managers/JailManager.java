@@ -53,6 +53,8 @@ public final class JailManager {
         d.jailLeft = Math.max(1, Math.min(seconds, plugin.getConfig().getInt("jail.max-seconds", 3600)));
         d.cuffed = false;
         d.releasePending = false;
+        Player prisoner = Bukkit.getPlayer(d.id);
+        if (prisoner != null) plugin.cuffs().restore(prisoner);
         d.lastSeen = System.currentTimeMillis();
         plugin.data().save(d);
         Player p = Bukkit.getPlayer(d.id);

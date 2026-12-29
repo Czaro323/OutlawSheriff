@@ -35,6 +35,20 @@ public final class SheriffCommand implements TabExecutor {
             }
             give(t, plugin.items().create(a[1]));
             plugin.msg(s, "done");
+        } else if (first.equals("odblokuj") && admin && a.length > 1) {
+            PlayerData d = find(a[1]);
+            if (d == null) {
+                plugin.msg(s, "not-found");
+                return true;
+            }
+            d.jailLeft = 0;
+            d.cuffed = false;
+            d.releasePending = false;
+            d.crimes.clear();
+            Player t = Bukkit.getPlayer(d.id);
+            if (t != null) plugin.cuffs().restore(t);
+            plugin.data().save(d);
+            plugin.msg(s, "done");
         } else if (first.equals("zwolnij") && a.length > 1) {
             dismiss(s, a[1], admin);
         } else if (Cities.IDS.contains(first) && a.length > 1) {
@@ -62,6 +76,7 @@ public final class SheriffCommand implements TabExecutor {
             // sprawdza też kursor i siatkę craftingu, żeby nie mnożyć sprzętu
             if (plugin.items().has(p, type) || plugin.items().is(p.getItemOnCursor(), type)) continue;
             ItemStack item = plugin.items().create(type);
+            if (!type.equals("cuffs")) plugin.items().stamp(item, p);
             if (type.equals("hat") && p.getInventory().getHelmet() == null) p.getInventory().setHelmet(item);
             else give(p, item);
             given++;
@@ -77,6 +92,7 @@ public final class SheriffCommand implements TabExecutor {
     private boolean isChief(CommandSender s, String city) {
         if (!(s instanceof Player p)) return false;
         PlayerData d = plugin.data().get(p);
+        if (!plugin.items().isSheriff(p)) return false;
         return "sheriff".equals(d.rank) && (Cities.IDS.get(0).equals(d.officeCity) || city.equals(d.officeCity));
     }
 

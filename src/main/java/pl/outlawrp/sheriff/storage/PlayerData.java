@@ -24,6 +24,8 @@ public final class PlayerData {
     public String jailCity;
     public int bail;
     public long lastCrime;
+    public String held;
+    public int heldSlot;
     public String bountyReason = "";
     public long bountyExpires;
 
@@ -50,6 +52,8 @@ public final class PlayerData {
         y.set("jailCity", jailCity);
         y.set("bail", bail);
         y.set("lastCrime", lastCrime);
+        y.set("held", held);
+        y.set("heldSlot", heldSlot);
         y.set("bountyReason", bountyReason);
         y.set("bountyExpires", bountyExpires);
         List<Map<String, Object>> list = new ArrayList<>();
@@ -80,6 +84,8 @@ public final class PlayerData {
         d.jailCity = y.getString("jailCity");
         d.bail = y.getInt("bail");
         d.lastCrime = y.getLong("lastCrime");
+        d.held = y.getString("held");
+        d.heldSlot = y.getInt("heldSlot");
         d.bountyReason = y.getString("bountyReason", "");
         d.bountyExpires = y.getLong("bountyExpires");
         for (Map<?, ?> m : y.getMapList("records")) {

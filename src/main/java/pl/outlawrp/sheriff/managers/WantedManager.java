@@ -21,6 +21,7 @@ public final class WantedManager {
     private final OutlawSheriff plugin;
     private final Map<UUID, BossBar> bars = new HashMap<>();
     private final Map<UUID, Track> tracking = new HashMap<>();
+    private final Map<UUID, String> tags = new HashMap<>();
 
     public WantedManager(OutlawSheriff plugin) { this.plugin = plugin; }
 
@@ -73,9 +74,18 @@ public final class WantedManager {
         String mode = plugin.getConfig().getString("wanted.display", "bossbar");
         long decay = plugin.getConfig().getLong("wanted.decay-minutes", 30) * 60_000;
         long now = System.currentTimeMillis();
+        for (PlayerData d : plugin.data().all()) {
+            if (d.bounty > 0 && d.bountyExpires < now) {
+                d.bounty = 0;
+                d.crimes.clear();
+                setStars(d, 0);
+            }
+        }
+        tags.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         for (Player p : Bukkit.getOnlinePlayers()) {
             PlayerData d = plugin.data().get(p);
-            if (decay > 0 && d.stars > 0 && d.jailLeft <= 0 && now - d.lastCrime > decay) {
+            updateTag(p);
+            if (decay > 0 && d.bounty <= 0 && d.stars > 0 && d.jailLeft <= 0 && now - d.lastCrime > decay) {
                 d.lastCrime = now;
                 setStars(d, d.stars - 1);
                 if (d.stars == 0) {
@@ -111,6 +121,19 @@ public final class WantedManager {
             officer.setCompassTarget(target.getLocation());
             officer.sendActionBar(Text.of(plugin.raw("track-bar", "player", target.getName(),
                     "distance", String.valueOf(Math.round(officer.getLocation().distance(target.getLocation()) / 10) * 10))));
+        }
+    }
+
+    /** Ranga w TAB i nad głową - tylko gdy gracz nosi mundur. */
+    private void updateTag(Player p) {
+        if (!plugin.getConfig().getBoolean("tab.enabled", true)) return;
+        PlayerData officer = plugin.items().officer(p);
+        String suffix = officer == null ? "" : " &6★ " + ("deputy".equals(officer.rank) ? "Deputy" : "Sheriff")
+                + " &7" + Cities.name(plugin, officer.officeCity);
+        if (suffix.equals(tags.put(p.getUniqueId(), suffix))) return;
+        for (String property : new String[]{"tabsuffix", "tagsuffix"}) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                    ("tab player " + p.getName() + " " + property + " " + suffix).trim());
         }
     }
 

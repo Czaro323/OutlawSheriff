@@ -7,8 +7,7 @@ cities:
   gold_valley:  { name: "Gold Valley" }
   silver_creek: { name: "Silver Creek" }
 hat:
-  block-drop: true
-  keep-on-death: true
+  prevent-drop: false     # kapelusz można wyrzucić i zdobyć po śmierci policjanta
 items:
   badge:   { material: PAPER, name: "&6Odznaka", lore: ["&7PPM: pokaż, kto tu jest szeryfem"], model: "outlaw:odznaka" }
   hat:     { material: PAPER, name: "&6Kapelusz Szeryfa", lore: ["&7Część munduru"], model: "outlaw:kapelusz" }
@@ -19,6 +18,7 @@ items:
   poster:  { material: PAPER, name: "&6Plakat", model: "outlaw:plakat" }
 cuffs:
   slowness-level: 2
+  uses: 2
   range: 3.0
   escort-distance: 2.0
   action-ticks: 40         # czas zakuwania i rozkuwania (20 = 1 s)
@@ -52,10 +52,10 @@ jail:
   max-seconds: 3600
   allowed-commands: [msg, r, helpop, kartoteka]
 logout:
-  jail-if-cuffed: true     # wyjście w kajdankach = więzienie
-  require-crimes: true     # tylko jeśli ma nieodsiedziane przestępstwa
+  enabled: false           # true = wyjście w kajdankach kończy się więzieniem
+  require-crimes: true
   penalty-seconds: 600
-  penalty-jailed-seconds: 0  # doliczane za wyjście w trakcie odsiadki
+  penalty-jailed-seconds: 0
   punish-after-server-crash: false
 voicechat:
   jail-distance: 2.0
@@ -70,3 +70,10 @@ koyarobbery:
   # Pełne nazwy klas eventów KoyaRobbery (z jar-a lub od autora). Puste = wyłączone.
   # Alternatywa bez eventów: w nagrodach/komendach napadu wywołaj: szeryf saint_denver crime <nick> napad
   events: []
+hunter:                    # cywil może zakuć tylko gracza z listem gończym
+  enabled: true
+  jail-seconds: 600
+shop:
+  mask-command: "maska %player%"   # skrypt maska.sk
+tab:
+  enabled: true            # ranga w TAB i nad głową (plugin TAB)

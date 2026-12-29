@@ -27,6 +27,8 @@ public abstract class Gui implements InventoryHolder {
 
     protected abstract void render();
     public abstract void click(Player p, int slot);
+    public void click(Player p, int slot, org.bukkit.event.inventory.ClickType type) { click(p, slot); }
+    public void clickOwn(Player p, ItemStack item) {}
     public void closed(Player p) {}
 
     protected static ItemStack icon(Material m, String name, String... lore) {

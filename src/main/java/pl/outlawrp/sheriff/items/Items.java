@@ -6,6 +6,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.CrossbowMeta;
+import pl.outlawrp.sheriff.storage.PlayerData;
 import org.bukkit.persistence.PersistentDataType;
 import pl.outlawrp.sheriff.OutlawSheriff;
 import pl.outlawrp.sheriff.util.Cities;
@@ -15,10 +17,14 @@ public final class Items {
     public static final String[] TYPES = {"badge", "hat", "cuffs", "lockpick", "lasso"};
     private final OutlawSheriff plugin;
     private final NamespacedKey key;
+    private final NamespacedKey ownerKey;
+    private final NamespacedKey usesKey;
 
     public Items(OutlawSheriff plugin) {
         this.plugin = plugin;
         this.key = new NamespacedKey(plugin, "item");
+        this.ownerKey = new NamespacedKey(plugin, "owner");
+        this.usesKey = new NamespacedKey(plugin, "uses");
     }
 
     @SuppressWarnings("deprecation")
@@ -57,15 +63,67 @@ public final class Items {
         return false;
     }
 
-    /** Szeryf lub Deputy z dowolnego miasta. */
-    public boolean isSheriff(Player p) {
-        if (plugin.data().get(p).rank == null) return false;
-        return !plugin.getConfig().getBoolean("sheriff.require-badge") || has(p, "badge");
+    /** Zakute ręce: naładowana kusza daje prawdziwą pozę obu rąk z przodu. */
+    public ItemStack shackle() {
+        ItemStack item = new ItemStack(Material.CROSSBOW);
+        CrossbowMeta meta = (CrossbowMeta) item.getItemMeta();
+        meta.displayName(Text.of("&cZakute ręce"));
+        meta.lore(java.util.List.of(Text.of("&7PPM: dłub wytrychem (jeśli masz)")));
+        meta.addChargedProjectile(new ItemStack(Material.ARROW));
+        meta.setItemModel(NamespacedKey.fromString("outlaw:kajdanki_rece"));
+        meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, "shackle");
+        item.setItemMeta(meta);
+        return item;
     }
+
+    /** Mundur pamięta, na którego funkcjonariusza jest wystawiony. */
+    public void stamp(ItemStack item, Player officer) {
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, officer.getUniqueId().toString());
+        var lore = new java.util.ArrayList<>(meta.lore() == null ? java.util.List.<net.kyori.adventure.text.Component>of() : meta.lore());
+        lore.add(Text.of("&8Wystawiono na: " + officer.getName()));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+    }
+
+    /** Zużywa jedno użycie kajdanek (domyślnie 2). */
+    public void useCuffs(ItemStack item) {
+        if (!is(item, "cuffs")) return;
+        ItemMeta meta = item.getItemMeta();
+        int left = meta.getPersistentDataContainer().getOrDefault(usesKey, PersistentDataType.INTEGER,
+                plugin.getConfig().getInt("cuffs.uses", 2)) - 1;
+        if (left <= 0) {
+            item.setAmount(0);
+            return;
+        }
+        meta.getPersistentDataContainer().set(usesKey, PersistentDataType.INTEGER, left);
+        meta.lore(java.util.List.of(Text.of("&7Pozostałe użycia: &f" + left)));
+        item.setItemMeta(meta);
+    }
+
+    public ItemStack first(Player p, String type) {
+        for (ItemStack i : p.getInventory().getContents()) if (is(i, type)) return i;
+        return null;
+    }
+
+    /**
+     * Na kogo wystawiony jest mundur noszony przez gracza. Władzę daje kapelusz na głowie
+     * i odznaka w ekwipunku - także zdobyte na kimś innym (przebranie).
+     */
+    public PlayerData officer(Player p) {
+        ItemStack hat = p.getInventory().getHelmet();
+        if (!is(hat, "hat") || !has(p, "badge")) return null;
+        String owner = hat.getItemMeta().getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
+        if (owner == null) return null;
+        PlayerData d = plugin.data().get(java.util.UUID.fromString(owner), "?");
+        return d.rank == null ? null : d;
+    }
+
+    public boolean isSheriff(Player p) { return officer(p) != null; }
 
     /** Saint Denver ma władzę wszędzie, pozostali tylko w swoim mieście. */
     public boolean hasJurisdiction(Player p, String city) {
-        String own = plugin.data().get(p).officeCity;
-        return isSheriff(p) && (Cities.IDS.get(0).equals(own) || city.equals(own));
+        PlayerData d = officer(p);
+        return d != null && (Cities.IDS.get(0).equals(d.officeCity) || city.equals(d.officeCity));
     }
 }

@@ -49,6 +49,12 @@ public final class LassoManager {
 
     public void throwAt(Player thrower) {
         long now = System.currentTimeMillis();
+        UUID me = thrower.getUniqueId();
+        if (flights.stream().anyMatch(f -> f.thrower.equals(me))
+                || caught.values().stream().anyMatch(c -> c.thrower.equals(me))) {
+            plugin.msg(thrower, "lasso-busy");
+            return;
+        }
         if (cooldown.getOrDefault(thrower.getUniqueId(), 0L) > now) {
             plugin.msg(thrower, "lasso-cooldown");
             return;

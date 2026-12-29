@@ -22,20 +22,23 @@ public final class BailCommand implements CommandExecutor {
             return true;
         }
         if (!(s instanceof Player p)) return true;
-        PlayerData d = plugin.data().byName(a[0]);
+        pay(plugin, p, plugin.data().byName(a[0]));
+        return true;
+    }
+
+    public static void pay(OutlawSheriff plugin, Player p, PlayerData d) {
         if (d == null || d.jailLeft <= 0 || d.bail <= 0 || d.id.equals(p.getUniqueId())
                 || plugin.jail().isJailed(p) || plugin.cuffs().isCuffed(p)) {
             plugin.msg(p, "bail-no");
-            return true;
+            return;
         }
         int amount = d.bail;
         if (!Economy.take(p, amount)) {
             plugin.msg(p, "no-money");
-            return true;
+            return;
         }
         String name = d.name;
         plugin.jail().release(d);
         plugin.msg(p, "bail-paid", "player", name, "amount", String.valueOf(amount));
-        return true;
     }
 }

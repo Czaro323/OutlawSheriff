@@ -1,17 +1,16 @@
 package pl.outlawrp.sheriff.managers;
 
 import org.bukkit.*;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
-import org.joml.AxisAngle4f;
-import org.joml.Vector3f;
 import pl.outlawrp.sheriff.OutlawSheriff;
 import pl.outlawrp.sheriff.gui.ArrestGui;
+import pl.outlawrp.sheriff.storage.CrimeRecord;
 import pl.outlawrp.sheriff.storage.PlayerData;
+import pl.outlawrp.sheriff.util.Economy;
 import pl.outlawrp.sheriff.util.Cities;
 import pl.outlawrp.sheriff.util.Text;
 
@@ -30,7 +29,6 @@ public final class CuffManager {
     private final Map<UUID, UUID> escort = new HashMap<>();
     private final Map<UUID, UUID> cuffedBy = new HashMap<>();
     private final Map<UUID, Action> actions = new HashMap<>();
-    private final Map<UUID, ItemDisplay> visuals = new HashMap<>();
     private final Set<UUID> inZone = new HashSet<>();
     private final Set<UUID> crashed = new HashSet<>();
 
@@ -58,6 +56,34 @@ public final class CuffManager {
         return actor.getUniqueId().equals(cuffedBy.get(target.getUniqueId())) || plugin.items().isSheriff(actor);
     }
 
+    /** Cywil (łowca nagród) może zakuć tylko gracza z listem gończym. */
+    public boolean huntable(Player target) {
+        return plugin.getConfig().getBoolean("hunter.enabled", true) && plugin.data().get(target).bounty > 0;
+    }
+
+    /** Oddanie poszukiwanego na komisariacie przez łowcę. */
+    private void deliver(Player hunter, Player prisoner, String city) {
+        PlayerData d = plugin.data().get(prisoner);
+        int time = plugin.getConfig().getInt("hunter.jail-seconds", 600);
+        int stars = d.stars;
+        stopEscort(prisoner);
+        if (!plugin.jail().jail(d, time, city)) {
+            plugin.msg(hunter, "no-cell");
+            return;
+        }
+        prisoner.removePotionEffect(PotionEffectType.SLOWNESS);
+        cuffedBy.remove(prisoner.getUniqueId());
+        d.records.add(new CrimeRecord(System.currentTimeMillis(), "List gończy: " + d.bountyReason, stars, time, 0,
+                hunter.getName() + " (łowca, " + Cities.name(plugin, city) + ")"));
+        if (Economy.give(hunter, d.bounty)) {
+            plugin.msg(hunter, "bounty-reward", "player", prisoner.getName(), "amount", String.valueOf(d.bounty));
+            d.bounty = 0;
+        }
+        d.crimes.clear();
+        plugin.wanted().setStars(d, 0);
+        plugin.posters().refresh();
+    }
+
     public void cuff(Player target, Player by) {
         PlayerData d = plugin.data().get(target);
         d.cuffed = true;
@@ -65,7 +91,9 @@ public final class CuffManager {
         if (by != null) cuffedBy.put(target.getUniqueId(), by.getUniqueId());
         target.closeInventory();
         target.leaveVehicle();
+        shackle(target);
         applySlow(target);
+        if (by != null) plugin.items().useCuffs(by.getInventory().getItemInMainHand());
         target.getWorld().playSound(target.getLocation(), Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
         plugin.msg(target, "cuffed", "player", by == null ? "-" : by.getName());
         if (by != null) plugin.msg(by, "cuffed-other", "player", target.getName());
@@ -77,7 +105,7 @@ public final class CuffManager {
         plugin.data().save(d);
         stopEscort(target);
         cuffedBy.remove(target.getUniqueId());
-        removeVisual(target.getUniqueId());
+        restore(target);
         target.removePotionEffect(PotionEffectType.SLOWNESS);
         target.getWorld().playSound(target.getLocation(), Sound.BLOCK_CHAIN_BREAK, 1f, 1.2f);
         plugin.msg(target, "uncuffed");
@@ -114,31 +142,40 @@ public final class CuffManager {
         return null;
     }
 
-    private void removeVisual(UUID id) {
-        ItemDisplay v = visuals.remove(id);
-        if (v != null) v.remove();
+    /** Wkłada do ręki "zakute ręce"; poprzedni przedmiot jest zapisany w danych gracza. */
+    public void shackle(Player p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (plugin.items().is(inv.getItem(i), "shackle")) {
+                inv.setHeldItemSlot(i);
+                return;
+            }
+        }
+        PlayerData d = plugin.data().get(p);
+        int slot = inv.getHeldItemSlot();
+        ItemStack current = inv.getItem(slot);
+        if (current != null && !current.getType().isAir()) {
+            d.held = Base64.getEncoder().encodeToString(current.serializeAsBytes());
+            d.heldSlot = slot;
+        }
+        inv.setItem(slot, plugin.items().shackle());
+        plugin.data().save(d);
     }
 
-    /** Model kajdanek przy dłoniach zakutego. */
-    private void follow(Player p) {
-        double yaw = Math.toRadians(p.getBodyYaw());
-        Location l = p.getLocation().add(-Math.sin(yaw) * 0.32, p.isSneaking() ? 0.6 : 0.78, Math.cos(yaw) * 0.32);
-        l.setYaw(p.getBodyYaw());
-        l.setPitch(0);
-        ItemDisplay v = visuals.get(p.getUniqueId());
-        if (v == null || !v.isValid() || !v.getWorld().equals(p.getWorld())) {
-            removeVisual(p.getUniqueId());
-            v = p.getWorld().spawn(l, ItemDisplay.class, e -> {
-                e.setPersistent(false);
-                e.setItemStack(plugin.items().create("cuffs"));
-                e.setTeleportDuration(2);
-                e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
-                        new Vector3f(0.6f, 0.6f, 0.6f), new AxisAngle4f()));
-            });
-            visuals.put(p.getUniqueId(), v);
-        } else {
-            v.teleport(l);
+    /** Usuwa zakute ręce i oddaje zapisany przedmiot. */
+    public void restore(Player p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (plugin.items().is(inv.getItem(i), "shackle")) inv.setItem(i, null);
         }
+        PlayerData d = plugin.data().get(p);
+        if (d.held == null) return;
+        ItemStack old = ItemStack.deserializeBytes(Base64.getDecoder().decode(d.held));
+        d.held = null;
+        ItemStack there = inv.getItem(d.heldSlot);
+        if (there == null || there.getType().isAir()) inv.setItem(d.heldSlot, old);
+        else inv.addItem(old).values().forEach(rest -> p.getWorld().dropItem(p.getLocation(), rest));
+        plugin.data().save(d);
     }
 
     private void tickActions() {
@@ -151,7 +188,7 @@ public final class CuffManager {
                     || !actor.getWorld().equals(target.getWorld())
                     || actor.getLocation().distance(target.getLocation()) > plugin.getConfig().getDouble("cuffs.range", 3)
                     || isCuffed(target) == a.cuff
-                    || !plugin.items().is(actor.getInventory().getItemInMainHand(), "cuffs")) {
+                    || (a.cuff && !plugin.items().is(actor.getInventory().getItemInMainHand(), "cuffs"))) {
                 actions.remove(e.getKey());
                 if (actor != null) plugin.msg(actor, "action-cancel");
                 continue;
@@ -181,15 +218,7 @@ public final class CuffManager {
     /** Wywoływane co tick. */
     public void tick() {
         tickActions();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (isCuffed(p) && !p.isDead()) {
-                applySlow(p);
-                follow(p);
-            } else {
-                removeVisual(p.getUniqueId());
-            }
-        }
-        visuals.keySet().stream().filter(id -> Bukkit.getPlayer(id) == null).toList().forEach(this::removeVisual);
+        for (Player p : Bukkit.getOnlinePlayers()) if (isCuffed(p) && !p.isDead()) applySlow(p);
         double keep = plugin.getConfig().getDouble("cuffs.escort-distance", 2.0);
         for (var e : new ArrayList<>(escort.entrySet())) {
             Player prisoner = Bukkit.getPlayer(e.getKey());
@@ -218,8 +247,11 @@ public final class CuffManager {
             Player prisoner = prisonerOf(officer);
             String city = prisoner == null ? null : Cities.nearest(plugin, officer.getLocation());
             Location zone = city == null ? null : plugin.data().getLocation(city + ".zone");
+            boolean law = city != null && plugin.items().hasJurisdiction(officer, city);
+            // listy są globalne - łowca oddaje w dowolnym mieście
+            boolean hunter = !law && city != null && huntable(prisoner);
             if (zone == null || !officer.getWorld().equals(zone.getWorld())
-                    || officer.getLocation().distance(zone) > show || !plugin.items().hasJurisdiction(officer, city)) {
+                    || officer.getLocation().distance(zone) > show || (!law && !hunter)) {
                 inZone.remove(officer.getUniqueId());
                 continue;
             }
@@ -231,15 +263,14 @@ public final class CuffManager {
             if (officer.getLocation().distance(zone) > radius) {
                 inZone.remove(officer.getUniqueId());
             } else if (prisoner.getLocation().distance(officer.getLocation()) <= 5 && inZone.add(officer.getUniqueId())) {
-                new ArrestGui(plugin, prisoner, city).open(officer);
+                if (law) new ArrestGui(plugin, prisoner, city).open(officer);
+                else deliver(officer, prisoner, city);
             }
         }
     }
 
     public void shutdown() {
         for (Player p : Bukkit.getOnlinePlayers()) if (isCuffed(p)) uncuff(p, null);
-        visuals.values().forEach(ItemDisplay::remove);
-        visuals.clear();
         actions.clear();
         escort.clear();
     }

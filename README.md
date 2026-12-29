@@ -5,34 +5,23 @@ Lokalnie (JDK 21 + Gradle 8): `gradle build`, jar w `build/libs/`.
 Bez instalowania: wgraj zawartość folderu do repozytorium na GitHub (razem z `.github`),
 zakładka Actions -> build -> pobierz artefakt OutlawSheriff.
 
-## Po aktualizacji z wersji 1
-Usuń w `plugins/OutlawSheriff` pliki `config.yml` i `messages.yml` (i `locations.yml` - miejsca ustawia się od nowa).
+## Po aktualizacji do 3.0
+Usuń `config.yml` i `messages.yml`. Plakaty ustaw od nowa. Stare kapelusze i odznaki wyrzuć i pobierz nowe (`/szeryf służba`).
 
-## Pierwsze ustawienie (dla każdego miasta: saint_denver, gold_valley, silver_creek)
-1. `/szeryf gold_valley setzone`, `setrelease`, `setcell 1` (stój w danym miejscu)
-2. `/szeryf gold_valley mianuj NICK sheriff`
-3. Gracz wpisuje `/szeryf służba`
-4. Plakat: stań plecami do ściany i `/wanted gold_valley setposter 1`
+## Ustawienie
+1. `/szeryf <miasto> setzone|setrelease|setcell 1`, `/szeryf <miasto> mianuj NICK sheriff`, `/szeryf służba`
+2. NPC policji: `/npc action NAZWA RIGHT_CLICK add console_command policja {player}`
+3. NPC pasera: `/npc action NAZWA RIGHT_CLICK add console_command paser {player}`
+4. Sklepy: `/sklep edytuj paser` lub `policja`
+5. Plakat: patrz na ścianę i `/wanted setposter 1`
 
 ## Komendy
-| Komenda | Kto |
-|---|---|
-| /szeryf służba | mianowani |
-| /szeryf <miasto> mianuj NICK sheriff/deputy | admin, szeryf Saint Denver (szeryf miasta: tylko deputy) |
-| /szeryf zwolnij NICK | admin, szeryf (deputy) |
-| /szeryf <miasto> setzone, setrelease, setcell, delcell | outlaw.admin |
-| /szeryf <miasto> release, uncuff, stars, crime | służby z tego miasta i Saint Denver |
-| /wanted | wszyscy (lista w GUI) |
-| /wanted <miasto> NICK KWOTA zywy/martwy POWÓD | służby |
-| /wanted <miasto> trop/usun NICK | służby |
-| /kaucja [NICK] | wszyscy |
-| /kartoteka [NICK] | swoja: wszyscy, cudza: służby |
+- `/wanted`, `/wanted NICK KWOTA zywy|martwy POWÓD`, `/wanted trop|usun NICK`, `/wanted setposter|delposter ID`
+- `/szeryf odblokuj NICK` (admin) - czyści więzienie i kajdanki
+- `/kaucja`, `/kartoteka`
 
-## Obsługa
-- Kajdanki: PPM zakuwa (2 s), PPM na zakutym prowadzi/puszcza, Shift+PPM rozkuwa.
-  Rozkuć może ten, kto zakuł, albo dowolny Sheriff/Deputy.
-- Odznaka PPM: lista służb w promieniu 5 bloków.
-- Lasso PPM: rzut pętlą. Ofiara kuca 8 razy albo ktoś tnie nożycami.
-- Areszt: prowadź zakutego w okrąg przy komisariacie.
+## Zasady
+- Władzę daje kapelusz na głowie + odznaka. Zdobyty mundur = przebranie.
+- Zakuty: PPM kajdankami lub pustą ręką otwiera menu. Kajdanki mają 2 użycia.
 
 Placeholdery: %outlawsheriff_stars%, %outlawsheriff_bounty%, %outlawsheriff_jailtime%
